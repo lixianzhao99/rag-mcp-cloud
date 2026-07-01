@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>RAG MCP Cloud - 用户上传</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>📁 文档上传</h1>
+    <div class="card">
+      <label>用户 ID：</label>
+      <input id="userId" placeholder="user_xxx" />
+      <label>API Key：</label>
+      <input id="apiKey" type="password" placeholder="user_xxxxxx..." />
+      <label>选择文件（可多选）：</label>
+      <input id="files" type="file" multiple />
+      <button onclick="upload()">上传</button>
+    </div>
+    <div id="result" class="result"></div>
+    <hr>
+    <button onclick="buildKb()">🔨 构建知识库索引</button>
+    <div id="buildResult" class="result"></div>
+  </div>
+  <script>
+    const headers = () => {
+      const k = document.getElementById("apiKey").value;
+      return k ? { "Authorization": "Bearer " + k } : {};
+    };
+    async function upload() {
+      const userId = document.getElementById("userId").value;
+      const files = document.getElementById("files").files;
+      if (!userId || !files.length) { alert("请填写用户ID和选择文件"); return; }
+      const fd = new FormData();
+      for (const f of files) fd.append("files", f);
+      const r = await fetch(`/api/users/${userId}/upload`, { method: "POST", body: fd, headers: headers() });
+      const j = await r.json();
+      document.getElementById("result").innerHTML = r.ok
+        ? `<pre>${JSON.stringify(j, null, 2)}</pre>`
+        : `<div class="err">❌ ${j.detail || r.status}</div>`;
+    }
+    async function buildKb() {
+      const userId = document.getElementById("userId").value;
+      if (!userId) { alert("请填写用户ID"); return; }
+      const r = await fetch(`/api/users/${userId}/build`, { method: "POST", headers: { ...headers(), "Content-Type": "application/x-www-form-urlencoded" }, body: "force=false" });
+      const j = await r.json();
+      document.getElementById("buildResult").innerHTML = r.ok
+        ? `<pre>${JSON.stringify(j, null, 2)}</pre>`
+        : `<div class="err">❌ ${j.detail || r.status}</div>`;
+    }
+  </script>
+</body>
+</html>

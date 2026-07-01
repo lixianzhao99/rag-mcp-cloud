@@ -1,0 +1,16 @@
+__pycache__
+*.py[cod]
+.git
+.gitignore
+.venv
+venv
+env
+.env
+*.md
+!README.md
+tests/
+data/users/
+data/users.json
+releases/
+*.log
+.DS_Store

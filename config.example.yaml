@@ -1,0 +1,50 @@
+# RAG MCP Cloud 配置文件（示例）
+# 复制为 config.yaml 并填入真实值
+# 注意：config.yaml 已在 .gitignore，永远不要提交到 git
+
+server:
+  host: "0.0.0.0"
+  port: 7860               # ModelScope / 容器默认端口
+
+# SiliconFlow 云端 Embedding（必须）
+embedding:
+  provider: siliconflow
+  api_key: "sk-你的_SiliconFlow_API_Key"
+  base_url: "https://api.siliconflow.cn/v1"
+  model: "BAAI/bge-m3"    # 1024 维，免费不限速
+  batch_size: 32
+
+# 向量数据库
+vector_store:
+  backend: chroma
+  # 持久化目录：data/users/{user_id}/chroma
+
+# 文档分块
+chunker:
+  chunk_size: 500
+  chunk_overlap: 50
+
+# 检索
+search:
+  top_k: 5
+  min_score: 0.3
+
+# 用户配额
+quota:
+  max_users: 30
+  max_doc_size_mb: 100
+  max_total_size_mb: 500
+  allowed_extensions:
+    - .pdf
+    - .docx
+    - .xlsx
+    - .md
+    - .txt
+
+# 管理员
+admin:
+  username: "zhao9969"
+  # 密码哈希（用 scripts/gen_password.py 生成）
+  password_hash: ""
+  # JWT 密钥（用 scripts/gen_secret.py 生成）
+  jwt_secret: ""

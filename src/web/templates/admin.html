@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>RAG MCP Cloud - 管理员后台</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>⚙️ 管理员后台</h1>
+    <div class="card">
+      <label>管理员 Token：</label>
+      <input id="adminToken" type="password" placeholder="在 config.yaml 的 admin.jwt_secret" />
+      <button onclick="load()">加载用户列表</button>
+    </div>
+    <h2>用户列表</h2>
+    <div id="userList"></div>
+    <h2>添加用户</h2>
+    <div class="card">
+      <input id="newUserId" placeholder="user_id（如 alice）" />
+      <input id="newUserName" placeholder="姓名（如 张三）" />
+      <button onclick="addUser()">添加</button>
+      <div id="addResult"></div>
+    </div>
+  </div>
+  <script>
+    const auth = () => "Bearer " + document.getElementById("adminToken").value;
+    async function load() {
+      const r = await fetch("/api/users", { headers: { "Authorization": auth() } });
+      const j = await r.json();
+      if (!r.ok) { document.getElementById("userList").innerHTML = `<div class="err">${j.detail}</div>`; return; }
+      const html = ["<table><tr><th>user_id</th><th>姓名</th><th>API Key</th><th>状态</th><th>文档数</th><th>大小</th><th>操作</th></tr>"];
+      for (const u of j.users) {
+        const sizeMB = (u.total_size_bytes / 1024 / 1024).toFixed(2);
+        html.push(`<tr>
+          <td>${u.user_id}</td><td>${u.name}</td>
+          <td><code>${u.api_key}</code></td>
+          <td>${u.enabled ? "✅ 启用" : "❌ 停用"}</td>
+          <td>${u.doc_count}</td><td>${sizeMB} MB</td>
+          <td>
+            <button onclick="toggle('${u.user_id}', ${!u.enabled})">${u.enabled ? "停用" : "启用"}</button>
+            <button class="danger" onclick="del('${u.user_id}')">删除</button>
+          </td>
+        </tr>`);
+      }
+      html.push("</table>");
+      document.getElementById("userList").innerHTML = html.join("");
+    }
+    async function addUser() {
+      const user_id = document.getElementById("newUserId").value;
+      const name = document.getElementById("newUserName").value;
+      const r = await fetch("/api/users", {
+        method: "POST", headers: { "Authorization": auth(), "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id, name })
+      });
+      const j = await r.json();
+      document.getElementById("addResult").innerHTML = r.ok
+        ? `<div class="ok">✅ 已创建！API Key: <code>${j.api_key}</code></div>`
+        : `<div class="err">❌ ${j.detail}</div>`;
+    }
+    async function toggle(user_id, enabled) {
+      await fetch(`/api/users/${user_id}/enable?enabled=${enabled}`, { method: "POST", headers: { "Authorization": auth() } });
+      load();
+    }
+    async function del(user_id) {
+      if (!confirm(`确认删除用户 ${user_id} 及其所有数据？`)) return;
+      await fetch(`/api/users/${user_id}`, { method: "DELETE", headers: { "Authorization": auth() } });
+      load();
+    }
+  </script>
+</body>
+</html>

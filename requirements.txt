@@ -1,0 +1,28 @@
+# Web 框架（FastAPI + FastMCP 都依赖）
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+python-multipart>=0.0.9
+
+# MCP 框架
+fastmcp>=2.0.0
+
+# 向量数据库
+chromadb>=0.5.0
+
+# HTTP 客户端（SiliconFlow API）
+requests>=2.31.0
+
+# 配置
+pydantic>=2.5.0
+pydantic-settings>=2.1.0
+PyYAML>=6.0
+
+# 文件解析
+pypdf>=4.0.0          # PDF
+python-docx>=1.1.0    # Word .docx
+openpyxl>=3.1.0       # Excel .xlsx
+markdown>=3.5.0       # Markdown（解析用）
+
+# 工具
+python-jose[cryptography]>=3.3.0  # JWT（管理员后台用）
+passlib[bcrypt]>=1.7.4            # 密码哈希
