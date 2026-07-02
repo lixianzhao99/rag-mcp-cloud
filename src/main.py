@@ -12,6 +12,7 @@
 from __future__ import annotations
 import logging
 import sys
+from pathlib import Path
 
 import uvicorn
 from starlette.applications import Starlette
@@ -45,13 +46,15 @@ def create_app() -> Starlette:
     # 初始化 Web
     web = init_web(config)
 
-    # 把两个 ASGI app 合并
-    # FastMCP HTTP 走 /mcp 路径
-    # FastAPI 走根路径
+    # FastMCP 3.x 的 http_app 需要 lifespan 注入到父 app，
+    # 否则 StreamableHTTPSessionManager 不会启动（Task group not initialized）
+    mcp_app = mcp.http_app(transport="streamable-http")
 
     app = Starlette(
         routes=[
-            Mount("/mcp", mcp.http_app(transport="streamable-http")),
+            # MCP 端点：FastMCP 内部 path 是 /mcp，外层再 Mount 一层变成 /mcp/mcp
+            # Trae / Claude Desktop 连 http://host:7860/mcp/mcp
+            Mount("/mcp", mcp_app),
             Mount("/", web),
         ],
         middleware=[
@@ -62,6 +65,7 @@ def create_app() -> Starlette:
                 allow_headers=["*"],
             ),
         ],
+        lifespan=mcp_app.lifespan,
     )
     return app
 

@@ -3,10 +3,10 @@ from __future__ import annotations
 import shutil
 from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Annotated, Optional
 
 from fastapi import (
-    Depends, FastAPI, File, Form, HTTPException, Header, Request, UploadFile,
+    Body, Depends, FastAPI, File, Form, HTTPException, Header, Request, UploadFile,
 )
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -18,6 +18,12 @@ from ..embedders import create_embedder
 from ..knowledge_base import KnowledgeBase
 from ..users import User, UserStore
 from .templates_dir import TEMPLATES_DIR, STATIC_DIR
+
+
+# 顶层定义，避免 from __future__ import annotations 导致的 Pydantic 前向引用问题
+class UserCreateReq(BaseModel):
+    user_id: str
+    name: str
 
 
 # 全局（main.py 注入）
@@ -49,11 +55,11 @@ def init_web(config: AppConfig) -> FastAPI:
 
     @app.get("/upload", response_class=HTMLResponse)
     async def upload_page(request: Request):
-        return templates.TemplateResponse("upload.html", {"request": request})
+        return templates.TemplateResponse(request, "upload.html")
 
     @app.get("/admin", response_class=HTMLResponse)
     async def admin_page(request: Request):
-        return templates.TemplateResponse("admin.html", {"request": request})
+        return templates.TemplateResponse(request, "admin.html")
 
     @app.get("/health")
     async def health():
@@ -61,15 +67,14 @@ def init_web(config: AppConfig) -> FastAPI:
 
     # --------------------------------------------------------- 用户 REST API
     @app.get("/api/users")
-    async def list_users(_: None = Depends(_require_admin)):
+    async def list_users(_: Annotated[None, Depends(_require_admin)]):
         return {"users": [u.to_dict() for u in UserStore.get_instance().list()]}
 
-    class UserCreateReq(BaseModel):
-        user_id: str
-        name: str
-
     @app.post("/api/users")
-    async def create_user(req: UserCreateReq, _: None = Depends(_require_admin)):
+    async def create_user(
+        _admin: Annotated[None, Depends(_require_admin)],
+        req: UserCreateReq = Body(...),
+    ):
         from ..auth import generate_api_key
         store = UserStore.get_instance()
         if store.get(req.user_id):

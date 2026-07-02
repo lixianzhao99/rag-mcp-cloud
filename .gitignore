@@ -26,6 +26,9 @@ data/cache/
 .idea/
 *.swp
 *.swo
+.tra
+# Trae 本机 skill（部署不需要）
+.trae/
 
 # 系统
 .DS_Store
@@ -53,6 +56,10 @@ test_*.py
 .pytest_cache/
 .mypy_cache/
 *.egg-info/
+# 连通性测试残留
+test_write.txt
+# 用户私人笔记
+新文件3.txt
 
 # 临时上传
 tmp/
