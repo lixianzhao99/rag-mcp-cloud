@@ -24,11 +24,15 @@ class ServerConfig(BaseModel):
 
 
 class EmbeddingConfig(BaseModel):
-    provider: Literal["siliconflow"] = "siliconflow"
-    api_key: str
+    """Embedding 服务配置（siliconflow 云端 / local 本地 BGE）。"""
+    provider: Literal["siliconflow", "local"] = "siliconflow"
+    api_key: str = ""
     base_url: str = "https://api.siliconflow.cn/v1"
     model: str = "BAAI/bge-m3"
     batch_size: int = 32
+    # 仅 local provider 使用
+    device: str = "cpu"        # cpu / cuda
+    local_dir: str = ""        # 自定义模型目录；留空则按 __init__ 默认值降级
 
 
 class VectorStoreConfig(BaseModel):
@@ -71,25 +75,41 @@ class AppConfig(BaseModel):
 
 
 def _build_from_env() -> dict:
-    """当 config.yaml 不存在时，从环境变量构造完整配置（云端部署用）。"""
-    api_key = os.environ.get("SILICONFLOW_API_KEY")
-    if not api_key:
-        raise RuntimeError(
-            "云端模式必须设置 SILICONFLOW_API_KEY 环境变量；"
-            "或挂载 config.yaml（设 CONFIG_PATH 指向它）"
-        )
+    """当 config.yaml 不存在时，从环境变量构造完整配置（云端部署用）。
+
+    provider 决定是否需要 API key：
+      - siliconflow → 需要 SILICONFLOW_API_KEY
+      - local → 不需要 API key（用本地 BGE 模型）
+    """
+    provider = os.environ.get("EMBEDDING_PROVIDER", "siliconflow").lower()
+    embedding: dict = {
+        "provider": provider,
+        "base_url": os.environ.get("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1"),
+        "model": os.environ.get("EMBEDDING_MODEL", "BAAI/bge-m3"),
+        "batch_size": int(os.environ.get("EMBEDDING_BATCH_SIZE", "32")),
+    }
+    if provider == "siliconflow":
+        api_key = os.environ.get("SILICONFLOW_API_KEY")
+        if not api_key:
+            raise RuntimeError(
+                "EMBEDDING_PROVIDER=siliconflow 但未设置 SILICONFLOW_API_KEY；"
+                "或挂载 config.yaml（设 CONFIG_PATH 指向它）"
+            )
+        embedding["api_key"] = api_key
+    elif provider == "local":
+        embedding["device"] = os.environ.get("EMBEDDING_DEVICE", "cpu")
+        if ld := os.environ.get("EMBEDDING_LOCAL_DIR"):
+            embedding["local_dir"] = ld
+    else:
+        raise RuntimeError(f"Unknown EMBEDDING_PROVIDER: {provider}（应为 siliconflow 或 local）")
+
     admin_jwt = os.environ.get("ADMIN_JWT_SECRET") or secrets.token_urlsafe(48)
     return {
         "server": {
             "host": "0.0.0.0",
             "port": int(os.environ.get("PORT", "7860")),
         },
-        "embedding": {
-            "provider": "siliconflow",
-            "api_key": api_key,
-            "base_url": os.environ.get("SILICONFLOW_BASE_URL", "https://api.siliconflow.cn/v1"),
-            "model": os.environ.get("SILICONFLOW_MODEL", "BAAI/bge-m3"),
-        },
+        "embedding": embedding,
         "vector_store": {"backend": "chroma"},
         "chunker": {"chunk_size": 500, "chunk_overlap": 50},
         "search": {"top_k": 5, "min_score": 0.3},
@@ -111,6 +131,16 @@ def _apply_env_overrides(data: dict) -> dict:
     """环境变量覆盖 yaml 中的同名项。"""
     if sf_key := os.environ.get("SILICONFLOW_API_KEY"):
         data.setdefault("embedding", {})["api_key"] = sf_key
+    if env := os.environ.get("EMBEDDING_PROVIDER"):
+        data.setdefault("embedding", {})["provider"] = env
+    if env := os.environ.get("EMBEDDING_MODEL"):
+        data.setdefault("embedding", {})["model"] = env
+    if env := os.environ.get("EMBEDDING_DEVICE"):
+        data.setdefault("embedding", {})["device"] = env
+    if env := os.environ.get("EMBEDDING_LOCAL_DIR"):
+        data.setdefault("embedding", {})["local_dir"] = env
+    if env := os.environ.get("EMBEDDING_BATCH_SIZE"):
+        data.setdefault("embedding", {})["batch_size"] = int(env)
     if port := os.environ.get("PORT"):
         data.setdefault("server", {})["port"] = int(port)
     if admin_jwt := os.environ.get("ADMIN_JWT_SECRET"):

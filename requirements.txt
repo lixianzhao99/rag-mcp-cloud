@@ -13,6 +13,13 @@ chromadb>=0.5.0
 # HTTP 客户端（SiliconFlow API）
 requests>=2.31.0
 
+# 本地 Embedding（sentence-transformers + BGE）
+# torch 是 sentence-transformers 的传递依赖，会自动装，但显式锁版本避免 surprise
+sentence-transformers>=3.0.0
+huggingface-hub>=0.24.0
+# 注释掉 torch 走自动解析（CPU 即可）
+# torch>=2.1.0     # ~900 MB, 走 cpu-only 索引装更快
+
 # 配置
 pydantic>=2.5.0
 pydantic-settings>=2.1.0
